@@ -1,0 +1,971 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Decrade's Hotbar Macro</title>
+<link rel="icon" href="icon.png">
+<style>
+  /* Graphite ramp, one hive-red accent. Red marks the primary action, the selected slot and the cooldown sweeps, nothing else. */
+  :root {
+    --deep: #0f0f10; --page: #141415; --card: #19191b; --raised: #232325; --raised2: #2a2a2d;
+    --line: rgba(237, 237, 237, .08); --line2: rgba(237, 237, 237, .14);
+    --t1: #ededed; --t2: #a1a1a6; --t3: #85858b;
+    --red: #d83a3f; --red-hover: #e24c51; --red-soft: rgba(216, 58, 63, .2); --red-ink: #ff8a8e;
+    --pos: #4cc38a; --warn: #e3a33b;
+    --ease: cubic-bezier(.22, 1, .36, 1);
+    --mono: ui-monospace, "SF Mono", "Cascadia Mono", Consolas, Menlo, monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--page); color: var(--t1); overflow: hidden;
+    font: 400 14px/20px system-ui, -apple-system, "Segoe UI Variable Text", "Segoe UI", Roboto, sans-serif;
+    -webkit-user-select: none; user-select: none; -webkit-font-smoothing: antialiased; }
+  button, input, select { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  input { -webkit-user-select: text; user-select: text; }
+  :focus { outline: none; }
+  :focus-visible { outline: 2px solid var(--red); outline-offset: 2px; }
+  .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+  svg.i { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+  [hidden] { display: none !important; }
+
+  .app { display: grid; grid-template-columns: 176px minmax(0, 1fr); grid-template-rows: 56px minmax(0, 1fr); height: 100vh; }
+
+  /* ---------- header ---------- */
+  .top { grid-column: 1 / -1; display: flex; align-items: center; gap: 16px; padding: 0 16px; background: var(--deep); border-bottom: 1px solid var(--line); -webkit-app-region: drag; }
+  .top button { -webkit-app-region: no-drag; }
+  .brand { display: flex; align-items: center; gap: 8px; width: 144px; flex: none; }
+  .brand .mk { width: 28px; height: 28px; flex: none; border-radius: 6px; }
+  .brand b { display: block; font-weight: 600; font-size: 13px; line-height: 16px; }
+  .brand span { display: block; color: var(--t3); font-size: 12px; line-height: 16px; }
+  .seg { display: inline-flex; background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 2px; gap: 2px; flex: none; }
+  .seg button { border: 0; background: transparent; color: var(--t2); border-radius: 6px; height: 28px; padding: 0 12px; font-size: 13px; white-space: nowrap;
+    transition: background-color .15s var(--ease), color .15s var(--ease); }
+  .seg button:hover { color: var(--t1); }
+  .seg button.on { background: var(--raised2); color: var(--t1); box-shadow: inset 0 1px 0 rgba(255,255,255,.08); }
+  .seg.small button { height: 24px; padding: 0 8px; font-size: 12px; }
+  .run { margin-left: auto; display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .state { display: flex; align-items: center; gap: 8px; color: var(--t2); font-size: 13px; margin-right: 4px; white-space: nowrap; min-width: 0; }
+  #runText { overflow: hidden; text-overflow: ellipsis; max-width: 170px; }
+  .state .mono { color: var(--t3); font-size: 12px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--t3); flex: none; display: inline-block; }
+  .dot.ok { background: var(--pos); } .dot.warn { background: var(--warn); } .dot.bad { background: var(--red); }
+
+  .btn { display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--line2); flex: none;
+    background: var(--raised); color: var(--t1); font-size: 13px; white-space: nowrap; box-shadow: inset 0 1px 0 rgba(255,255,255,.06);
+    transition: background-color .15s var(--ease), border-color .15s var(--ease), transform .12s var(--ease); }
+  .btn:hover { background: var(--raised2); }
+  .btn:active { transform: scale(.98); }
+  .btn.primary { background: var(--red); border-color: transparent; color: #fff; box-shadow: inset 0 1px 0 rgba(255,255,255,.16); }
+  .btn.primary:hover { background: var(--red-hover); }
+  .btn.quiet { background: transparent; border-color: transparent; box-shadow: none; color: var(--t2); padding: 0 8px; }
+  .btn.quiet:hover { color: var(--t1); background: var(--raised); }
+  kbd { display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 18px; padding: 0 4px; border-radius: 4px;
+    font: 500 11px/1 var(--mono); color: inherit; border: 1px solid currentColor; opacity: .7; }
+
+  /* ---------- sidebar ---------- */
+  .side { background: var(--deep); border-right: 1px solid var(--line); padding: 12px 8px; display: flex; flex-direction: column; gap: 2px; min-height: 0; }
+  .nav { display: flex; align-items: center; gap: 10px; height: 32px; padding: 0 8px; border: 0; border-radius: 8px; background: transparent; color: var(--t2);
+    text-align: left; font-size: 13px; transition: background-color .15s var(--ease), color .15s var(--ease); }
+  .nav:hover { color: var(--t1); background: var(--card); }
+  .nav.on { color: var(--t1); background: var(--raised); box-shadow: inset 0 1px 0 rgba(255,255,255,.06); }
+  .nav.on svg { color: var(--red-ink); }
+  .navgap { height: 16px; }
+  .rbx { margin-top: auto; border-top: 1px solid var(--line); padding: 12px 4px 0 8px; display: flex; align-items: center; gap: 8px; color: var(--t2); font-size: 12px; }
+  .rbx .t { flex: 1; min-width: 0; line-height: 16px; }
+  .rbx .t span { display: block; color: var(--t3); }
+  .icobtn { width: 28px; height: 28px; border-radius: 8px; border: 1px solid var(--line); background: transparent; color: var(--t2); display: grid; place-items: center; padding: 0; flex: none;
+    transition: background-color .15s var(--ease), color .15s var(--ease); }
+  .icobtn:hover { background: var(--raised); color: var(--t1); }
+  .icobtn svg { width: 14px; height: 14px; }
+
+  /* ---------- pages ---------- */
+  main { min-width: 0; min-height: 0; overflow: auto; }
+  main::-webkit-scrollbar { width: 10px; } main::-webkit-scrollbar-thumb { background: #333336; border-radius: 5px; border: 3px solid var(--page); }
+  .page { display: none; padding: 20px 24px 32px; }
+  .page.on { display: block; animation: enter .18s var(--ease); }
+  @keyframes enter { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+  .phead { display: flex; align-items: baseline; gap: 12px; margin-bottom: 16px; min-width: 0; }
+  h1 { font-size: 20px; line-height: 28px; font-weight: 500; margin: 0; flex: none; }
+  .phead p { margin: 0; color: var(--t3); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  h2 { font-size: 14px; line-height: 20px; font-weight: 500; margin: 24px 0 8px; color: var(--t1); display: flex; align-items: center; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; }
+  .row { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 8px 16px; border-top: 1px solid var(--line); }
+  .row:first-child { border-top: 0; }
+  .row .lbl { flex: 1; min-width: 0; }
+  .row .lbl span { display: block; color: var(--t3); font-size: 12px; line-height: 16px; margin-top: 2px; }
+  .row.dis { opacity: .4; pointer-events: none; }
+  .note { color: var(--t3); font-size: 12px; line-height: 18px; margin: 8px 4px 0; }
+  .help { width: 18px; height: 18px; border: 0; background: transparent; color: var(--t3); padding: 0; display: inline-grid; place-items: center; vertical-align: -4px; margin-left: 4px; }
+  .help:hover { color: var(--t1); }
+  .help svg { width: 14px; height: 14px; }
+
+  /* ---------- premium: the alt account ---------- */
+  .lock { margin-left: auto; height: 18px; padding: 0 6px; border-radius: 4px; font-size: 11px; line-height: 18px; font-weight: 500; color: var(--red-ink); background: rgba(216, 58, 63, .12); }
+  #modeSeg .lock { margin-left: 6px; }
+  .nav .lock-i { margin-left: auto; width: 14px; height: 14px; color: var(--red-ink); }
+  .nav { white-space: nowrap; }
+  body.prem .lock, body.prem .lock-i { display: none; }
+  .prem-card { display: grid; grid-template-columns: 1fr auto; gap: 4px 24px; padding: 20px; margin-bottom: 8px; border-color: rgba(216, 58, 63, .32);
+    background: linear-gradient(180deg, rgba(216, 58, 63, .07), rgba(216, 58, 63, 0) 60%), var(--card); }
+  .prem-card h3 { margin: 0; font-size: 16px; line-height: 24px; font-weight: 500; }
+  .prem-card p { margin: 0; color: var(--t2); font-size: 13px; line-height: 20px; max-width: 46ch; }
+  .prem-card .price { grid-row: 1 / 3; grid-column: 2; text-align: right; align-self: start; }
+  .prem-card .price b { display: block; font: 600 22px/28px var(--mono); }
+  .prem-card .price span { color: var(--t3); font-size: 12px; }
+  .prem-card .acts { grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; margin-top: 12px; }
+  .prem-card .acts span { color: var(--t3); font-size: 12px; }
+  .keyrow { grid-column: 1 / -1; display: flex; gap: 8px; margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line); }
+  .keyrow input { flex: 1; min-width: 0; font-family: var(--mono); font-size: 12px; }
+  .keymsg { grid-column: 1 / -1; color: var(--red-ink); font-size: 12px; line-height: 16px; margin-top: 8px; }
+  .keymsg:empty { display: none; }
+  body.prem #premCard { display: none; }
+  body:not(.prem) .altbody { opacity: .45; pointer-events: none; filter: saturate(.5); }
+
+  /* ---------- hotbar strip: the one loud element ---------- */
+  .bar { display: grid; grid-template-columns: repeat(6, 72px); gap: 8px; padding: 16px; background: var(--deep); border: 1px solid var(--line); border-radius: 14px; justify-content: center; }
+  .tile { position: relative; width: 72px; height: 72px; border-radius: 10px; border: 1px solid var(--line2); background: var(--raised); padding: 0; overflow: hidden;
+    display: grid; place-items: center; color: var(--t1); transition: border-color .15s var(--ease), background-color .15s var(--ease); }
+  .tile:hover { border-color: rgba(237,237,237,.28); }
+  .tile.off { background: var(--card); border-style: dashed; color: var(--t3); }
+  .tile.sel { border: 2px solid var(--red); }
+  .tile .sw { position: absolute; inset: 0; background: conic-gradient(var(--red-soft) var(--p, 0%), transparent 0); pointer-events: none; }
+  .tile.fire { background: rgba(216, 58, 63, .45); }
+  .tile .n { position: absolute; left: 6px; top: 4px; font: 500 11px/14px var(--mono); color: var(--t3); }
+  .tile .nm { position: relative; font-size: 11.5px; line-height: 14px; padding: 0 6px; margin-top: 6px; text-align: center; max-height: 28px; overflow: hidden; word-break: break-word; }
+  .tile .k { position: absolute; right: 5px; bottom: 4px; font: 500 10px/12px var(--mono); color: var(--t3); }
+  .ints { display: grid; grid-template-columns: repeat(6, 72px); gap: 8px; justify-content: center; margin-top: 8px; }
+  .ints span { text-align: center; font: 400 12px/16px var(--mono); color: var(--t3); white-space: nowrap; }
+  .ints span.on { color: var(--t2); }
+  .barbar { display: flex; align-items: center; justify-content: space-between; margin: 8px 4px 16px; color: var(--t3); font-size: 12px; }
+
+  .editor .ehead { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--line); }
+  .slotno { font: 500 12px/16px var(--mono); color: var(--t3); border: 1px solid var(--line2); border-radius: 6px; padding: 4px 8px; flex: none; }
+  .ename { flex: 1; min-width: 0; height: 32px; border: 1px solid transparent; background: transparent; border-radius: 8px; padding: 0 8px; font-size: 15px; font-weight: 500; outline: none; }
+  .ename:hover { border-color: var(--line); }
+  .ename:focus { border-color: var(--line2); background: var(--page); }
+  .ename::placeholder { color: var(--t3); font-weight: 400; }
+  .chips { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+  .chip { height: 28px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--line); background: transparent; color: var(--t3); font-size: 12px; white-space: nowrap;
+    transition: background-color .15s var(--ease), color .15s var(--ease); }
+  .chip:hover { background: var(--raised); color: var(--t1); }
+  .chip b { font-weight: 500; color: var(--t1); font-family: var(--mono); }
+
+  /* ---------- controls ---------- */
+  .num { display: inline-flex; align-items: center; height: 32px; background: var(--page); border: 1px solid var(--line2); border-radius: 8px; overflow: hidden; flex: none; }
+  .num:focus-within { border-color: var(--red); }
+  .num input { width: 72px; border: 0; background: transparent; text-align: center; outline: none; font-family: var(--mono); font-variant-numeric: tabular-nums; font-size: 13px; }
+  .num input::-webkit-inner-spin-button, .num input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+  .num input[type=number] { -moz-appearance: textfield; }
+  .num .u { color: var(--t3); font-size: 12px; padding-right: 8px; }
+  .num .pm { width: 28px; height: 100%; border: 0; background: transparent; color: var(--t2); display: grid; place-items: center; padding: 0; }
+  .num .pm:hover { background: var(--raised); color: var(--t1); }
+  .num .pm svg { width: 12px; height: 12px; }
+  .txt { height: 32px; width: 168px; border: 1px solid var(--line2); background: var(--page); border-radius: 8px; padding: 0 10px; outline: none; font-size: 13px; flex: none; }
+  .txt:focus { border-color: var(--red); }
+  .txt::placeholder { color: var(--t3); }
+  input[type=range] { -webkit-appearance: none; appearance: none; width: 160px; height: 4px; border-radius: 2px; background: var(--raised2); outline: none; }
+  input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; border-radius: 50%; background: var(--t1); border: 0; cursor: pointer; }
+  input[type=range]::-moz-range-thumb { width: 16px; height: 16px; border-radius: 50%; background: var(--t1); border: 0; cursor: pointer; }
+
+  .kc { min-width: 36px; height: 28px; padding: 0 8px; border-radius: 6px; border: 1px solid var(--line2); border-bottom-width: 2px; background: var(--raised); flex: none;
+    color: var(--t1); font: 500 12px/1 var(--mono); white-space: nowrap; transition: border-color .15s var(--ease), color .15s var(--ease); }
+  .kc:hover { border-color: rgba(237,237,237,.3); }
+  .kc.empty { color: var(--t3); }
+  .kc.cap { border-color: var(--red); color: var(--red-ink); font-family: inherit; }
+
+  .tg { position: relative; width: 36px; height: 20px; border-radius: 10px; background: var(--raised2); border: 0; padding: 0; flex: none; transition: background-color .15s var(--ease); }
+  .tg::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: var(--t2); transition: transform .15s var(--ease), background-color .15s var(--ease); }
+  .tg.on { background: var(--red); }
+  .tg.on::after { transform: translateX(16px); background: #fff; }
+
+  /* pattern picker */
+  .pats { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; padding: 16px; }
+  .pat { display: grid; justify-items: center; gap: 8px; padding: 12px 4px 8px; border-radius: 10px; border: 1px solid var(--line); background: var(--page); color: var(--t2); font-size: 12px;
+    transition: border-color .15s var(--ease), color .15s var(--ease), background-color .15s var(--ease); }
+  .pat:hover { color: var(--t1); border-color: var(--line2); }
+  .pat svg { width: 56px; height: 40px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  .pat.on { border-color: var(--red); color: var(--t1); background: var(--card); }
+  .pat.on svg { stroke: var(--red-ink); }
+
+  /* stats + log */
+  .stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-bottom: 8px; }
+  .stat { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px 16px; min-width: 0; }
+  .stat .l { color: var(--t3); font-size: 12px; line-height: 16px; }
+  .stat .v { font: 500 22px/28px var(--mono); font-variant-numeric: tabular-nums; margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .stat .v.word { font: 500 17px/28px system-ui, -apple-system, "Segoe UI", sans-serif; }
+  .stat .s { color: var(--t3); font-size: 12px; line-height: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .log { background: var(--deep); border: 1px solid var(--line); border-radius: 12px; padding: 12px 16px; height: 300px; overflow: auto;
+    font: 12px/20px var(--mono); color: var(--t2); white-space: pre-wrap; -webkit-user-select: text; user-select: text; }
+  .testout { margin: 0 16px 16px; background: var(--deep); border: 1px solid var(--line); border-radius: 8px; padding: 12px; min-height: 64px;
+    font: 12px/20px var(--mono); color: var(--t2); white-space: pre-wrap; -webkit-user-select: text; user-select: text; }
+
+  /* Roblox chat line */
+  .chat { margin: 0 16px 16px; background: rgba(0,0,0,.5); border-radius: 8px; padding: 8px 12px; font-size: 13px; line-height: 20px; color: #fff; }
+  .chat .who { color: var(--red-ink); font-weight: 500; }
+
+  /* guide */
+  .guide { max-width: 580px; line-height: 22px; -webkit-user-select: text; user-select: text; }
+  .guide > p { margin: 0 0 8px; color: var(--t2); }
+  .guide h2 { margin: 32px 0 8px; font-size: 16px; line-height: 24px; }
+  .guide h3 { margin: 16px 0 4px; font-size: 14px; font-weight: 500; display: flex; align-items: center; gap: 8px; }
+  .guide ol, .guide ul { margin: 0 0 8px; padding-left: 20px; color: var(--t2); }
+  .guide li { margin: 4px 0; }
+  .guide b { color: var(--t1); font-weight: 500; }
+  .guide kbd { opacity: 1; color: var(--t1); border-color: var(--line2); background: var(--raised); }
+  .guide table { width: 100%; border-collapse: collapse; margin: 8px 0 12px; font-size: 13px; }
+  .guide th, .guide td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--line); color: var(--t2); vertical-align: top; }
+  .guide th { color: var(--t3); font-weight: 400; font-size: 12px; }
+  .guide td.mono { color: var(--t1); white-space: nowrap; }
+  .guide .aside { border-left: 2px solid var(--red); padding: 4px 0 4px 12px; margin: 12px 0; color: var(--t2); }
+  .tag { font-size: 11px; line-height: 16px; padding: 0 6px; border-radius: 4px; border: 1px solid var(--line2); color: var(--t3); font-weight: 400; }
+  .tag.you { border-color: var(--red); color: var(--red-ink); }
+  .toc { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 0; }
+  .toc .chip { color: var(--t2); }
+
+  /* modal + toast + offline */
+  .modal { position: fixed; inset: 0; background: rgba(0,0,0,.55); display: none; align-items: center; justify-content: center; z-index: 50; }
+  .modal.on { display: flex; }
+  .mbox { width: 420px; max-width: calc(100% - 48px); background: var(--card); border: 1px solid var(--line2); border-radius: 14px; box-shadow: 0 12px 32px rgba(0,0,0,.45); animation: enter .18s var(--ease); }
+  .mhead { display: flex; align-items: center; justify-content: space-between; padding: 16px 16px 0 20px; font-weight: 500; }
+  .mbody { padding: 8px 20px 20px; color: var(--t2); line-height: 22px; white-space: pre-wrap; -webkit-user-select: text; user-select: text; }
+  .toast { position: fixed; left: 50%; bottom: 20px; transform: translate(-50%, 8px); background: var(--raised); border: 1px solid var(--line2); color: var(--t1);
+    padding: 8px 12px; border-radius: 8px; opacity: 0; transition: opacity .18s var(--ease), transform .18s var(--ease); pointer-events: none; z-index: 60; font-size: 13px; white-space: nowrap; }
+  .toast.on { opacity: 1; transform: translate(-50%, 0); }
+  .offline { position: fixed; inset: 0; background: rgba(15,15,16,.94); display: none; align-items: center; justify-content: center; text-align: center; z-index: 70; padding: 32px; color: var(--t2); }
+  .offline.on { display: flex; }
+  .offline b { display: block; color: var(--t1); font-weight: 500; font-size: 16px; margin-bottom: 8px; }
+  body:not([data-platform=mac]) .maconly { display: none !important; }
+</style>
+</head>
+<body data-platform="demo">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-grid" viewBox="0 0 24 24"><rect x="2.5" y="8" width="5.5" height="8" rx="1.5"/><rect x="9.25" y="8" width="5.5" height="8" rx="1.5"/><rect x="16" y="8" width="5.5" height="8" rx="1.5"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/></symbol>
+  <symbol id="i-chat" viewBox="0 0 24 24"><path d="M21 11.5a8.4 8.4 0 01-12.1 7.6L3 21l1.9-5.6A8.4 8.4 0 1121 11.5z"/></symbol>
+  <symbol id="i-act" viewBox="0 0 24 24"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></symbol>
+  <symbol id="i-book" viewBox="0 0 24 24"><path d="M2 4h6a4 4 0 014 4v13a3 3 0 00-3-3H2zM22 4h-6a4 4 0 00-4 4v13a3 3 0 013-3h7z"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 11-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 11-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 11-2.83-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 110-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 112.83-2.83l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 114 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 112.83 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 110 4h-.09a1.65 1.65 0 00-1.51 1z"/></symbol>
+  <symbol id="i-front" viewBox="0 0 24 24"><path d="M15 3h6v6M10 14L21 3M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/></symbol>
+  <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 015.8 1c0 2-3 3-3 3M12 17h.01"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></symbol>
+  <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-send" viewBox="0 0 24 24"><path d="M22 2L11 13M22 2l-7 20-4-9-9-4z"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 018 0v4"/></symbol>
+  <symbol id="i-undo" viewBox="0 0 24 24"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 00-15-6.7L3 13"/></symbol>
+</svg>
+
+<div class="app">
+  <header class="top">
+    <div class="brand">
+      <img class="mk" src="icon.png" alt="">
+      <div><b>Decrade's</b><span>Hotbar Macro</span></div>
+    </div>
+    <div class="seg" id="modeSeg" title="Which account this computer plays">
+      <button data-mode="main">Main account</button><button data-mode="alt">Alt account<span class="lock">Premium</span></button>
+    </div>
+    <div class="run">
+      <span class="state"><span class="dot" id="runDot"></span><span id="runText">Ready</span><span class="mono" id="runTime"></span></span>
+      <button class="btn primary" id="bStart">Start<kbd id="kStart">F1</kbd></button>
+      <button class="btn" id="bPause" hidden><span id="bPauseT">Pause</span><kbd id="kPause">F2</kbd></button>
+      <button class="btn" id="bStop" hidden>Stop<kbd id="kStop">F3</kbd></button>
+    </div>
+  </header>
+
+  <nav class="side">
+    <button class="nav on" data-page="hotbar"><svg class="i"><use href="#i-grid"/></svg>Hotbar</button>
+    <button class="nav" data-page="alt"><svg class="i"><use href="#i-user"/></svg>Alt account<svg class="i lock-i" aria-label="Premium"><use href="#i-lock"/></svg></button>
+    <button class="nav" data-page="commands"><svg class="i"><use href="#i-chat"/></svg>Commands</button>
+    <button class="nav" data-page="activity"><svg class="i"><use href="#i-act"/></svg>Activity</button>
+    <div class="navgap"></div>
+    <button class="nav" data-page="guide"><svg class="i"><use href="#i-book"/></svg>How to use</button>
+    <button class="nav" data-page="settings"><svg class="i"><use href="#i-gear"/></svg>Settings</button>
+    <div class="rbx">
+      <span class="dot" id="rbDot"></span>
+      <div class="t"><div>Roblox</div><span id="rbSub">not open</span></div>
+      <button class="icobtn" id="focusRoblox" title="Bring Roblox to the front"><svg class="i"><use href="#i-front"/></svg></button>
+    </div>
+  </nav>
+
+  <main id="main">
+    <!-- ================= HOTBAR ================= -->
+    <section class="page on" id="p-hotbar">
+      <div class="phead"><h1>Hotbar</h1><p id="modeLine"></p></div>
+      <div class="bar" id="bar"></div>
+      <div class="ints" id="ints"></div>
+      <div class="barbar"><span>Click a slot to change it. Slot 1 stays free for your sprinkler</span>
+        <span><button class="btn quiet" id="allOn">Turn all on</button><button class="btn quiet" id="allOff">Turn all off</button></span></div>
+
+      <div class="card editor" id="editor">
+        <div class="ehead">
+          <span class="slotno" id="edNo">Slot 2</span>
+          <input class="ename" id="edName" data-k="slots.0.name" maxlength="24" placeholder="Item name, like Glitter" spellcheck="false">
+          <button class="tg" id="edOn" data-k="slots.0.on" title="Use this slot"></button>
+        </div>
+        <div class="row"><div class="lbl">Press every<button class="help" data-info="every"><svg class="i"><use href="#i-help"/></svg></button><span id="edEveryHint">How often this slot is used</span></div>
+          <div class="num"><button class="pm" data-step="-1"><svg class="i"><use href="#i-minus"/></svg></button><input type="number" id="edEvery" data-k="slots.0.every" data-time><button class="pm" data-step="1"><svg class="i"><use href="#i-plus"/></svg></button></div>
+          <div class="seg small" title="Type times in seconds or milliseconds"><button data-unit="s">sec</button><button data-unit="ms">ms</button></div></div>
+        <div class="row"><div class="lbl">Times each use<span>How many times the key is pressed every time this slot goes off</span></div>
+          <div class="num"><button class="pm" data-step="-1"><svg class="i"><use href="#i-minus"/></svg></button><input type="number" id="edTimes" data-k="slots.0.times" min="1" max="20" step="1"><span class="u">x</span><button class="pm" data-step="1"><svg class="i"><use href="#i-plus"/></svg></button></div></div>
+        <div class="row"><div class="lbl">First press after<span>Wait this long after Start, 0 is right away</span></div>
+          <div class="num"><button class="pm" data-step="-1"><svg class="i"><use href="#i-minus"/></svg></button><input type="number" id="edAfter" data-k="slots.0.after" min="0" max="3600" step="1"><span class="u">s</span><button class="pm" data-step="1"><svg class="i"><use href="#i-plus"/></svg></button></div></div>
+        <div class="row"><div class="lbl">Key<span>The key that uses this slot in Roblox</span></div>
+          <button class="kc" id="edKey" data-k="slots.0.key" data-nomouse></button></div>
+      </div>
+
+      <h2>Suggestions</h2>
+      <div class="card">
+        <div class="row"><div class="lbl">Stingers<span>Every 30 seconds use 3 stingers (set stinger count at 2)</span></div>
+          <button class="btn" data-suggest="Stingers" data-every="30000" data-times="2">Use on this slot</button></div>
+        <div class="row"><div class="lbl">Gumdrops<span>Use 1 time every 1 second</span></div>
+          <button class="btn" data-suggest="Gumdrops" data-every="1000" data-times="1">Use on this slot</button></div>
+        <div class="row"><div class="lbl">Jelly beans<span>Use 1 time every 30 seconds</span></div>
+          <button class="btn" data-suggest="Jelly beans" data-every="30000" data-times="1">Use on this slot</button></div>
+      </div>
+    </section>
+
+    <!-- ================= ALT ================= -->
+    <section class="page" id="p-alt">
+      <div class="phead"><h1>Alt account</h1><p>Used when the top bar is on Alt account</p></div>
+
+      <div class="card prem-card" id="premCard">
+        <h3>Alt account is premium</h3>
+        <div class="price"><b id="premPrice">$1.99</b><span>one time</span></div>
+        <p>Run alts that walk your field, stay on your sprinkler, empty full bags, and use gumdrops, jelly beans and clouds when your main boosts. Everything below unlocks.</p>
+        <div class="acts"><button class="btn primary" data-link="premium">Get premium</button><span>After you pay you get a key. Paste it here.</span></div>
+        <div class="keyrow"><input class="txt" id="premKey" placeholder="Paste your key, it starts with DHM1" spellcheck="false" autocomplete="off"><button class="btn" id="premUnlock">Unlock</button></div>
+        <div class="keymsg" id="premMsg"></div>
+      </div>
+
+      <div class="altbody">
+
+      <h2>Walking pattern<button class="help" data-info="pattern"><svg class="i"><use href="#i-help"/></svg></button></h2>
+      <div class="card">
+        <div class="pats" id="pats">
+          <button class="pat" data-pat="none"><svg viewBox="0 0 56 40"><circle cx="28" cy="20" r="3"/></svg>Stand still</button>
+          <button class="pat" data-pat="zigzag"><svg viewBox="0 0 56 40"><path d="M8 34V6h8v28h8V6h8v28h8V6h8v28"/></svg>Zigzag</button>
+          <button class="pat" data-pat="zigzag++"><svg viewBox="0 0 56 40"><path d="M10 34V6h7v28h7V6h7v28h7V6"/><path d="M38 6H10" stroke-dasharray="2 3"/></svg>Zigzag++</button>
+          <button class="pat" data-pat="squares"><svg viewBox="0 0 56 40"><path d="M26 22v-4h4v6h-8v-10h12v14H18V10h20v22"/></svg>Squares</button>
+          <button class="pat" data-pat="spider"><svg viewBox="0 0 56 40"><path d="M44 34l-4-4h-4l-4-4h-4l-4-4M24 22v8h4V14h4v16h4V14h4v16"/></svg>Spider</button>
+        </div>
+        <div class="row"><div class="lbl">Size<span>20 to 40 works best, too big walks out of the field</span></div>
+          <input type="range" min="0" max="100" step="1" data-k="alt.size"><span class="mono" id="sizeVal" style="width:28px;text-align:right;color:var(--t2)"></span></div>
+        <div class="row"><div class="lbl">Hold left click while walking<span>Collects pollen like clicking with your tool</span></div><button class="tg" data-k="alt.click"></button></div>
+      </div>
+
+      <h2>Staying in place<button class="help" data-info="align"><svg class="i"><use href="#i-help"/></svg></button></h2>
+      <div class="card">
+        <div class="row"><div class="lbl">Walk back to<span>Fixes drifting from Haste and lag</span></div>
+          <div class="seg small" data-segk="alt.align"><button data-v="off">Nothing</button><button data-v="sprinkler">Supreme Sprinkler</button><button data-v="planter">Planter</button></div></div>
+        <div class="row"><div class="lbl">Empty a full bag<button class="help" data-info="micro"><svg class="i"><use href="#i-help"/></svg></button><span>Uses a Micro-Converter from this key</span></div>
+          <button class="kc" data-k="alt.microKey" data-nomouse></button><button class="tg" data-k="alt.micro"></button></div>
+      </div>
+
+      <h2>When your main sends Boost<button class="help" data-info="items"><svg class="i"><use href="#i-help"/></svg></button></h2>
+      <div class="card">
+        <div class="row" data-needs="alt.listen"><div class="lbl">Gumdrops<span>Pressed 4 times a second for the whole boost</span></div>
+          <div class="num"><input type="number" min="1" max="600" step="1" data-k="alt.gumdrops.seconds"><span class="u">s</span></div>
+          <button class="kc" data-k="alt.gumdrops.key" data-nomouse></button><button class="tg" data-k="alt.gumdrops.on"></button></div>
+        <div class="row" data-needs="alt.listen"><div class="lbl">Jelly Beans<span>Dropped once per boost</span></div>
+          <button class="kc" data-k="alt.jellybeans.key" data-nomouse></button><button class="tg" data-k="alt.jellybeans.on"></button></div>
+        <div class="row" data-needs="alt.listen"><div class="lbl">Cloud Vial<span>Used every few boosts, 1 is every boost</span></div>
+          <div class="num"><input type="number" min="1" max="50" step="1" data-k="alt.cloud.every"><span class="u">boosts</span></div>
+          <button class="kc" data-k="alt.cloud.key" data-nomouse></button><button class="tg" data-k="alt.cloud.on"></button></div>
+      </div>
+
+      <h2>Listening to your main<button class="help" data-info="listen"><svg class="i"><use href="#i-help"/></svg></button></h2>
+      <div class="card">
+        <div class="row"><div class="lbl">Read the chat for my main's commands<span>Main and alt in the same server, chat open</span></div><button class="tg" data-k="alt.listen"></button></div>
+        <div class="row" data-needs="alt.listen"><div class="lbl">Let my main start and stop this alt<button class="help" data-info="remote"><svg class="i"><use href="#i-help"/></svg></button><span>Keep this app open, the alt waits for Start</span></div><button class="tg" data-k="alt.remote"></button></div>
+        <div class="row" data-needs="alt.listen"><div class="lbl">Main's username<button class="help" data-info="mainName"><svg class="i"><use href="#i-help"/></svg></button><span>Optional, only obey this player</span></div>
+          <input class="txt" data-k="alt.mainName" placeholder="Anyone" spellcheck="false"></div>
+        <div class="row" data-needs="alt.listen"><div class="lbl">Code word<button class="help" data-info="word"><svg class="i"><use href="#i-help"/></svg></button><span>Same on the main and every alt</span></div>
+          <input class="txt" data-k="commands.word" data-word spellcheck="false"></div>
+      </div>
+
+      <h2>Check what it sees</h2>
+      <div class="card">
+        <div class="row"><div class="lbl">Look at Roblox once<span>Bag, sprinkler, planter and the chat</span></div>
+          <button class="btn" data-test="chat">Read chat</button><button class="btn" data-test="all">Run check</button></div>
+        <div class="testout" id="testOut">Open Roblox, then run the check</div>
+      </div>
+      </div>
+    </section>
+
+    <!-- ================= COMMANDS ================= -->
+    <section class="page" id="p-commands">
+      <div class="phead"><h1>Commands</h1><p>Your main tells your alts what to do through the Roblox chat</p></div>
+      <div class="card">
+        <div class="row"><div class="lbl">Send commands to my alts<button class="help" data-info="commands"><svg class="i"><use href="#i-help"/></svg></button><span>Keys work while the macro runs and Roblox is in front</span></div>
+          <button class="tg" data-k="commands.on"></button></div>
+      </div>
+
+      <h2>Keys</h2>
+      <div class="card">
+        <div class="row" data-needs="commands.on"><div class="lbl">Boost<button class="help" data-info="boost"><svg class="i"><use href="#i-help"/></svg></button><span>Alts drop jelly beans, spam gumdrops, use a cloud</span></div>
+          <button class="kc" data-k="commands.boost"></button>
+          <button class="icobtn" data-clear="commands.boost" title="Remove key"><svg class="i"><use href="#i-x"/></svg></button>
+          <button class="icobtn" data-sendcmd="boost" title="Send now"><svg class="i"><use href="#i-send"/></svg></button></div>
+        <div class="row" data-needs="commands.on"><div class="lbl">Start alts<button class="help" data-info="startAlts"><svg class="i"><use href="#i-help"/></svg></button><span>Waiting alts say ARMED and start walking</span></div>
+          <button class="kc" data-k="commands.start"></button>
+          <button class="icobtn" data-clear="commands.start" title="Remove key"><svg class="i"><use href="#i-x"/></svg></button>
+          <button class="icobtn" data-sendcmd="start" title="Send now"><svg class="i"><use href="#i-send"/></svg></button></div>
+        <div class="row" data-needs="commands.on"><div class="lbl">Stop alts<button class="help" data-info="stopAlts"><svg class="i"><use href="#i-help"/></svg></button><span>Alts say DISARMED and stop</span></div>
+          <button class="kc" data-k="commands.stop"></button>
+          <button class="icobtn" data-clear="commands.stop" title="Remove key"><svg class="i"><use href="#i-x"/></svg></button>
+          <button class="icobtn" data-sendcmd="stop" title="Send now"><svg class="i"><use href="#i-send"/></svg></button></div>
+      </div>
+
+      <h2>Message</h2>
+      <div class="card">
+        <div class="row"><div class="lbl">Code word<button class="help" data-info="word"><svg class="i"><use href="#i-help"/></svg></button><span>Letters and numbers, same on every alt</span></div>
+          <input class="txt" data-k="commands.word" data-word spellcheck="false"></div>
+        <div class="row"><div class="lbl">Next message in chat<span>The last word changes every time, so an alt never reacts twice</span></div></div>
+        <div class="chat"><span class="who">[You]:</span> <span id="cmdPreview">hotbar boost alpha</span></div>
+      </div>
+    </section>
+
+    <!-- ================= ACTIVITY ================= -->
+    <section class="page" id="p-activity">
+      <div class="phead"><h1>Activity</h1><p id="actSub">Main account</p></div>
+      <div class="stats">
+        <div class="stat"><div class="l">Running for</div><div class="v" id="stUp">0:00</div><div class="s" id="stUpSub">Stopped</div></div>
+        <div class="stat"><div class="l">Hotbar presses</div><div class="v" id="stPresses">0</div><div class="s">This run</div></div>
+        <div class="stat"><div class="l">Commands</div><div class="v" id="stCmds">0 · 0</div><div class="s">Sent · received</div></div>
+        <div class="stat"><div class="l">Roblox</div><div class="v word" id="stRoblox">Not open</div><div class="s mono" id="stRobloxSub">No window</div></div>
+      </div>
+      <h2>Log</h2>
+      <div class="log" id="log"></div>
+    </section>
+
+    <!-- ================= GUIDE ================= -->
+    <section class="page" id="p-guide">
+      <div class="guide">
+        <div class="phead"><h1>How to use</h1></div>
+        <p>The macro presses your Bee Swarm Simulator hotbar while you boost, so glitter, stingers, gumdrops, coconuts, snowflakes and clouds go out on time. It can also run an alt account that walks a pattern in your field, stays on your sprinkler and drops items when you boost.</p>
+        <div class="toc">
+          <button class="chip" data-jump="g-setup">First setup</button><button class="chip" data-jump="g-main">Boosting</button>
+          <button class="chip" data-jump="g-alt">Alt account</button><button class="chip" data-jump="g-cmd">Commands</button>
+          <button class="chip" data-jump="g-keys">Hotkeys</button><button class="chip" data-jump="g-help">Problems</button>
+        </div>
+
+        <h2 id="g-setup">1. First setup</h2>
+        <h3>On a Mac or MacBook <span class="tag" id="platMac">Mac</span></h3>
+        <ol>
+          <li>Open <b>Decrade's Hotbar Macro.app</b>. If macOS blocks it the first time, right-click the app, choose <b>Open</b>, then <b>Open</b> again. Or go to System Settings, Privacy and Security, and click <b>Open Anyway</b>.</li>
+          <li>Go to <b>Settings</b>. Under Permissions, open each list and turn on <b>Decrade's Hotbar Macro</b>: Accessibility to press keys, Input Monitoring for the hotkeys, Screen Recording for alts. Quit and reopen the app afterwards.</li>
+          <li>On a MacBook keyboard the F-keys change brightness and volume, so press <kbd>fn</kbd> <kbd>F1</kbd>, use the Start button, or pick other keys in Settings.</li>
+        </ol>
+        <h3>On Windows <span class="tag" id="platWin">Windows</span></h3>
+        <ol>
+          <li>Unzip the whole folder first. It doesn't run from inside the zip.</li>
+          <li>Double-click <b>Start on Windows.bat</b>. This window opens in Microsoft Edge and a shortcut appears on your desktop for next time.</li>
+          <li>If Windows says it protected your PC, click <b>More info</b>, then <b>Run anyway</b>.</li>
+          <li>Closing this window closes the macro.</li>
+        </ol>
+
+        <h2 id="g-main">2. Boosting on your main</h2>
+        <ol>
+          <li>In the top bar choose <b>Main account</b>.</li>
+          <li>On <b>Hotbar</b>, click a slot. Type the item name if you like, it's only a label. Slot 1 isn't there because Bee Swarm keeps your sprinkler in it.</li>
+          <li>Set <b>Press every</b> in seconds. Click <b>ms</b> next to it if you'd rather type milliseconds, like in the original macro.</li>
+          <li><b>First press after</b> waits that long after Start. 0 presses right away.</li>
+          <li>Turn the slot on with the switch next to its name. <b>Key</b> is normally the slot number.</li>
+          <li>Click into Roblox and press <kbd id="gkStart">F1</kbd>. <kbd id="gkPause">F2</kbd> pauses, <kbd id="gkStop">F3</kbd> stops. The red sweep on each slot shows how close its next press is.</li>
+        </ol>
+        <div class="aside">When you open the Roblox chat with <kbd>/</kbd> the hotbar waits, so numbers never land in your message. It carries on after <kbd>Enter</kbd> or <kbd>Esc</kbd>.</div>
+
+        <h2 id="g-alt">3. Running an alt account</h2>
+        <p>The alt account is premium, <span id="gPrice">$1.99</span> once. On the <b>Alt account</b> page press <b>Get premium</b>, pay, then paste the key you get and press <b>Unlock</b>. It stays unlocked on that computer. The hotbar and commands on your main stay free.</p>
+        <p>Open the macro on the computer that plays the alt and choose <b>Alt account</b> in the top bar.</p>
+        <ol>
+          <li>Stand the alt in your field next to your <b>Supreme Sprinkler</b> or a fully grown planter.</li>
+          <li>On <b>Alt account</b> pick <b>Zigzag</b> with size 20 to 40, and set <b>Walk back to</b> Supreme Sprinkler so it walks back whenever it drifts. In Robo Challenge, move the sprinkler when you change field and the alt follows it.</li>
+          <li>Turn on <b>Empty a full bag</b> if the alt fills up, with the key of your Micro-Converters.</li>
+          <li>Use the <b>Hotbar</b> page for items the alt should use on a timer, like snowflakes.</li>
+          <li>Press <b>Run check</b> to make sure it can see the bag, sprinkler and chat.</li>
+          <li>Click into the alt's Roblox and press <kbd id="gkStart3">F1</kbd>.</li>
+        </ol>
+        <div class="aside">Keep the camera the way it is after a reset. The walking and the sprinkler check expect the normal camera angle.</div>
+
+        <h2 id="g-cmd">4. Controlling alts from your main</h2>
+        <ol>
+          <li><b>On the main</b>, open Commands, turn on <b>Send commands to my alts</b> and pick keys for Boost, Start alts and Stop alts.</li>
+          <li><b>On every alt</b>, turn on <b>Read the chat for my main's commands</b>. You can also let the main start and stop it, and type the main's username so only you can control it.</li>
+          <li>Use the same <b>code word</b> everywhere. The main and the alts must be in the same server with the chat open.</li>
+          <li>Press Boost when you pop a star or start boosting. Every alt drops a jelly bean, spams gumdrops for the boost and uses a cloud vial if you turned that on.</li>
+          <li>Start alts makes waiting alts say ARMED and start. Stop alts makes them say DISARMED and stop.</li>
+        </ol>
+        <div class="aside">Alts read the chat with the text recognition built into macOS and Windows 10 and 11, so keep the chat big enough to read and uncovered.</div>
+
+        <h2 id="g-keys">5. Hotkeys</h2>
+        <table>
+          <tr><th>Key</th><th>Does</th></tr>
+          <tr><td class="mono" id="gkStart2">F1</td><td>Start, while Roblox is in front</td></tr>
+          <tr><td class="mono" id="gkPause2">F2</td><td>Pause and resume</td></tr>
+          <tr><td class="mono" id="gkStop2">F3</td><td>Stop</td></tr>
+        </table>
+        <p>Change them in Settings. Revolution Macro also uses F1, F2 and F3, so give this macro other keys if you run both.</p>
+
+        <h2 id="g-help">6. When something doesn't work</h2>
+        <ul>
+          <li><b>Nothing gets pressed.</b> Roblox has to be the window in front. On a Mac, check Accessibility in Settings, then quit and reopen the app.</li>
+          <li><b>F1 does nothing on a MacBook.</b> Use <kbd>fn</kbd> <kbd>F1</kbd>, the Start button, or another key.</li>
+          <li><b>The alt drifts or the bag stays full.</b> Run the check on the Alt account page. On a Mac it needs Screen Recording.</li>
+          <li><b>Alts ignore commands.</b> Check they're in the same server, the chat is open and the code word matches, then press Read chat on the alt.</li>
+          <li><b>On Windows the window didn't open.</b> Run Start on Windows.bat again, it shows a message if something is missing.</li>
+        </ul>
+        <p style="margin-top:24px">Updates, help and new downloads are in the Discord server. <button class="chip" data-link="discord">discord.gg/SHFfw6W3hw</button></p>
+        <p style="color:var(--t3)">Rebuilt from Syspalk's Boosting Assistance Macro 1.4 for Mac and Windows. Settings save on their own.</p>
+      </div>
+    </section>
+
+    <!-- ================= SETTINGS ================= -->
+    <section class="page" id="p-settings">
+      <div class="phead"><h1>Settings</h1></div>
+      <h2>Hotkeys</h2>
+      <div class="card">
+        <div class="row"><div class="lbl">Start<span>Only while Roblox is in front</span></div>
+          <button class="kc" data-k="hotkeys.start"></button><button class="icobtn" data-reset="hotkeys.start" title="Back to default"><svg class="i"><use href="#i-undo"/></svg></button></div>
+        <div class="row"><div class="lbl">Pause and resume</div>
+          <button class="kc" data-k="hotkeys.pause"></button><button class="icobtn" data-reset="hotkeys.pause" title="Back to default"><svg class="i"><use href="#i-undo"/></svg></button></div>
+        <div class="row"><div class="lbl">Stop</div>
+          <button class="kc" data-k="hotkeys.stop"></button><button class="icobtn" data-reset="hotkeys.stop" title="Back to default"><svg class="i"><use href="#i-undo"/></svg></button></div>
+      </div>
+      <p class="note">Click a key box, then press the new key. <kbd>Esc</kbd> cancels.</p>
+
+      <h2>Game</h2>
+      <div class="card">
+        <div class="row"><div class="lbl">Type times in<span>Seconds, or milliseconds like the original macro</span></div>
+          <div class="seg small" data-segk="game.unit"><button data-v="s">Seconds</button><button data-v="ms">Milliseconds</button></div></div>
+        <div class="row"><div class="lbl">Only press keys while Roblox is in front<span>Keys never end up in another app</span></div><button class="tg" data-k="game.robloxOnly"></button></div>
+        <div class="row"><div class="lbl">Wait while I type in chat<span>Starts on the chat key, ends on Enter or Esc</span></div>
+          <button class="kc" data-k="game.chatKey" data-nomouse></button><button class="tg" data-k="game.chatPause"></button></div>
+        <div class="row"><div class="lbl">Key press length<span>Raise it if Roblox misses presses</span></div>
+          <div class="num"><button class="pm" data-step="-1"><svg class="i"><use href="#i-minus"/></svg></button><input type="number" min="10" max="200" step="5" data-k="game.keyHold"><span class="u">ms</span><button class="pm" data-step="1"><svg class="i"><use href="#i-plus"/></svg></button></div></div>
+      </div>
+
+      <div class="maconly">
+        <h2>Permissions</h2>
+        <div class="card">
+          <div class="row"><span class="dot" id="pmAx"></span><div class="lbl">Accessibility<span>Pressing keys and clicking</span></div><button class="btn" data-perm="accessibility">Open</button></div>
+          <div class="row"><span class="dot" id="pmIn"></span><div class="lbl">Input Monitoring<span>The hotkeys and command keys</span></div><button class="btn" data-perm="input">Open</button></div>
+          <div class="row"><span class="dot" id="pmSc"></span><div class="lbl">Screen Recording<span>Alts only: bag, sprinkler, planter and chat</span></div><button class="btn" data-perm="screen">Open</button></div>
+        </div>
+        <p class="note">Turn on Decrade's Hotbar Macro in each list. If it's on but still red, switch it off and on again, then quit and reopen the app.</p>
+      </div>
+
+      <h2>About</h2>
+      <div class="card">
+        <div class="row"><div class="lbl">Decrade's Hotbar Macro<span id="aboutVer">Version</span></div></div>
+        <div class="row"><div class="lbl">Premium<span id="premAbout">Not unlocked. The alt account needs it</span></div><button class="btn" id="premAboutBtn">Get premium</button></div>
+        <div class="row"><div class="lbl">Discord server<span>discord.gg/SHFfw6W3hw, for updates, help and new downloads</span></div><button class="btn" data-link="discord">Join</button></div>
+        <div class="row"><div class="lbl">Based on Syspalk's Boosting Assistance Macro 1.4<span>Rebuilt for Mac and Windows, LGPL 2.1</span></div></div>
+        <div class="row"><div class="lbl">Reset every setting<span>Slots, keys, alt and commands go back to default</span></div><button class="btn" id="resetAll">Reset</button></div>
+        <div class="row"><div class="lbl">Quit the macro</div><button class="btn" id="quitBtn">Quit</button></div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div class="modal" id="modal"><div class="mbox"><div class="mhead"><span id="mTitle"></span><button class="icobtn" id="mClose"><svg class="i"><use href="#i-x"/></svg></button></div><div class="mbody" id="mBody"></div></div></div>
+<div class="toast" id="toast"></div>
+<div class="offline" id="offline"><div><b>The macro isn't running</b>Start it again with Start on Windows.bat or the desktop shortcut</div></div>
+
+<script>
+'use strict';
+// ---------------------------------------------------------------- bridge to the engine
+// Mac: the app's WKWebView (window.webkit.messageHandlers.hotbar). Windows: the PowerShell engine's local web server.
+const B = {
+  mac: !!(window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.hotbar),
+  http: /^https?:$/.test(location.protocol) && !/[?&]demo\b/.test(location.search),
+  token: new URLSearchParams(location.search).get('t') || '',
+  fails: 0,
+  send(cmd, data) {
+    if (this.mac) { window.webkit.messageHandlers.hotbar.postMessage(JSON.stringify({ cmd, data: data === undefined ? null : data })); return Promise.resolve(null); }
+    if (this.http) {
+      return fetch('/api/' + cmd, { method: 'POST', cache: 'no-store', headers: { 'Content-Type': 'application/json', 'X-Hotbar-Token': this.token },
+        body: JSON.stringify(data === undefined ? null : data) })
+        .then(r => r.ok ? r.json() : null)
+        .then(r => { this.fails = 0; setOffline(false); if (r && r.state) hotbarUpdate(r.state); if (r && r.message) toast(r.message); return r; })
+        .catch(() => { if (++this.fails > 8) setOffline(true); return null; });
+    }
+    return Promise.resolve(Demo.handle(cmd, data));
+  },
+};
+
+let S = null, ST = {}, PLATFORM = 'demo', VERSION = '-', DEF = null, SEL = 0;
+const $ = s => document.querySelector(s);
+const $$ = s => Array.from(document.querySelectorAll(s));
+const SLOTS = 6, FIRST = 2;   // slot 1 is left to the sprinkler, as in Bee Swarm
+const LINKS = { discord: 'https://discord.gg/SHFfw6W3hw', premium: 'https://discord.gg/SHFfw6W3hw' };
+const TAGS = ['alpha','bravo','charlie','delta','echo','foxtrot','golf','hotel','india','juliett','kilo','lima','mike','november','oscar','papa','quebec','romeo','sierra','tango','uniform','victor','whiskey','xray','yankee','zulu'];
+
+const INFO = {
+  every: ['Press every', 'How often this slot is used. Set it to the cooldown of the item in this slot.\n\nClick ms to type milliseconds instead. 1000 ms is 1 second.'],
+  commands: ['Commands', 'Lets your main tell your alt accounts what to do. A command key opens the Roblox chat, types a short message like "hotbar boost alpha" and sends it. Alts running this macro read the chat and react.\n\nThe keys work while the macro is running on the main and Roblox is in front. Pick keys you don\'t use in the game. Mouse side buttons work well.'],
+  boost: ['Boost', 'Press it when you start boosting, like when you pop a star. Every listening alt drops a jelly bean, spams gumdrops for the boost and uses a cloud vial, whichever you turned on for that alt.'],
+  startAlts: ['Start alts', 'Starts every waiting alt that has "Let my main start and stop this alt" turned on. The alt says ARMED in chat when it starts. Handy with several alts.'],
+  stopAlts: ['Stop alts', 'Stops every alt that has "Let my main start and stop this alt" turned on. The alt says DISARMED in chat.'],
+  pattern: ['Walking pattern', 'The path the alt walks in the field while you boost. Zigzag picks up the most ability tokens. Stand still keeps it in one place.\n\nSize 20 to 40 is good. Too small barely moves, too big walks out of the field.'],
+  align: ['Walk back to', 'Haste and lag make an alt drift across the field.\n\nSupreme Sprinkler: looks for your supreme sprinkler and walks back on top of it. Move the sprinkler, for example in Robo Challenge, and the alt follows.\n\nPlanter: stays on a fully grown planter.\n\nKeep the normal camera angle for this to work.'],
+  micro: ['Empty a full bag', 'Fuzzy alts often fill up during a boost and stop pollinating. When the bag is full the alt uses a Micro-Converter from this key, at most one every 10 seconds.'],
+  items: ['Boost items', 'When the main sends Boost:\n\nJelly Beans are used once.\nCloud Vial is used every few boosts. 1 is every boost, 3 is every third.\nGumdrops are pressed 4 times a second for the time you set, while the alt keeps walking. A star lasts about 40 to 45 seconds.\n\nThese need "Read the chat for my main\'s commands" turned on.'],
+  listen: ['Listening to your main', 'The alt reads the Roblox chat between walks and reacts to your main\'s Boost, Start and Stop commands. Main and alts must be in the same server with the chat window open. On a Mac this needs Screen Recording.'],
+  remote: ['Start and stop from the main', 'Keep the macro open on the alt. It waits until your main sends Start alts, says ARMED and starts. Stop alts makes it say DISARMED and stop.'],
+  mainName: ['Main\'s username', 'Optional. When it\'s filled in, the alt only obeys commands typed by this Roblox player, so nobody else can control your alts.'],
+  word: ['Code word', 'The first word of every command message. Use the same word on the main and every alt, and pick one other players won\'t type. Letters and numbers only.'],
+};
+
+// ---------------------------------------------------------------- helpers
+function getP(p) { return p.split('.').reduce((o, k) => (o == null ? o : o[k]), S); }
+function setP(p, v, quiet) {
+  const ks = p.split('.'); let o = S;
+  for (let i = 0; i < ks.length - 1; i++) { if (o[ks[i]] == null) o[ks[i]] = {}; o = o[ks[i]]; }
+  o[ks[ks.length - 1]] = v;
+  if (!quiet) { save(); render(); }
+}
+let saveT = 0;
+function save() { clearTimeout(saveT); saveT = setTimeout(() => B.send('save', S), 200); }
+const unit = () => (S && S.game && S.game.unit === 'ms' ? 'ms' : 's');
+const toDisp = ms => unit() === 'ms' ? Math.round(+ms || 0) : +((+ms || 0) / 1000).toFixed(2);
+const fromDisp = v => unit() === 'ms' ? Math.round(v) : Math.round(v * 1000);
+function fmtEvery(ms) {
+  ms = +ms || 0;
+  if (unit() === 'ms') return ms + ' ms';
+  if (ms < 60000) return +(ms / 1000).toFixed(1) + ' s';
+  if (ms < 3600000) return +(ms / 60000).toFixed(1) + ' min';
+  return +(ms / 3600000).toFixed(1) + ' h';
+}
+function fmtTime(ms) {
+  const s = Math.floor((ms || 0) / 1000), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, x = s % 60;
+  return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0');
+}
+function keyLabel(n) {
+  if (!n) return 'None';
+  const T = { space: 'Space', tab: 'Tab', enter: 'Enter', backspace: 'Bksp', capslock: 'Caps', shift: 'Shift', ctrl: 'Ctrl', alt: PLATFORM === 'mac' ? 'Option' : 'Alt',
+    esc: 'Esc', up: '↑', down: '↓', left: '←', right: '→', home: 'Home', end: 'End', pgup: 'PgUp', pgdn: 'PgDn', delete: 'Del', insert: 'Ins',
+    mouse3: 'Mouse 3', mouse4: 'Mouse 4', mouse5: 'Mouse 5', numenter: 'Num Enter' };
+  if (T[n]) return T[n];
+  if (/^num/.test(n)) return 'Num ' + n.slice(3);
+  return n.length === 1 ? n.toUpperCase() : n;
+}
+function keyName(e) {
+  const c = e.code || ''; let m;
+  if ((m = c.match(/^Key([A-Z])$/))) return m[1].toLowerCase();
+  if ((m = c.match(/^Digit([0-9])$/))) return m[1];
+  if ((m = c.match(/^F([0-9]{1,2})$/)) && +m[1] >= 1 && +m[1] <= 15) return 'F' + m[1];
+  if ((m = c.match(/^Numpad([0-9])$/))) return 'num' + m[1];
+  const T = { Space: 'space', Tab: 'tab', Enter: 'enter', Backspace: 'backspace', CapsLock: 'capslock', ShiftLeft: 'shift', ShiftRight: 'shift',
+    ControlLeft: 'ctrl', ControlRight: 'ctrl', AltLeft: 'alt', AltRight: 'alt', Backquote: '`', Minus: '-', Equal: '=', BracketLeft: '[', BracketRight: ']',
+    Backslash: '\\', Semicolon: ';', Quote: "'", Comma: ',', Period: '.', Slash: '/', ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right',
+    Home: 'home', End: 'end', PageUp: 'pgup', PageDown: 'pgdn', Delete: 'delete', Insert: 'insert', NumpadAdd: 'num+', NumpadSubtract: 'num-',
+    NumpadMultiply: 'num*', NumpadDivide: 'num/', NumpadDecimal: 'num.', NumpadEnter: 'numenter' };
+  return T[c] || null;
+}
+let toastT = 0;
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2200); }
+function showInfo(k) { const v = INFO[k]; if (!v) return; $('#mTitle').textContent = v[0]; $('#mBody').textContent = v[1]; $('#modal').classList.add('on'); }
+function setOffline(on) { $('#offline').classList.toggle('on', !!on); }
+function cleanWord(w) { return String(w || '').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 16); }
+
+// ---------------------------------------------------------------- navigation
+function go(page) {
+  $$('.nav').forEach(t => t.classList.toggle('on', t.dataset.page === page));
+  $$('.page').forEach(p => p.classList.toggle('on', p.id === 'p-' + page));
+  $('#main').scrollTop = 0;
+}
+$$('.nav').forEach(t => t.onclick = () => go(t.dataset.page));
+
+// ---------------------------------------------------------------- hotbar strip + slot editor
+function buildBar() {
+  const bar = $('#bar'), ints = $('#ints');
+  for (let i = 0; i < SLOTS; i++) {
+    const b = document.createElement('button'); b.className = 'tile'; b.dataset.slot = i; b.title = 'Slot ' + (i + FIRST);
+    b.innerHTML = `<span class="sw"></span><span class="n">${i + FIRST}</span><span class="nm"></span><span class="k"></span>`;
+    bar.appendChild(b);
+    ints.appendChild(document.createElement('span'));
+  }
+}
+function selectSlot(i) {
+  SEL = i;
+  const map = { edName: 'name', edOn: 'on', edEvery: 'every', edTimes: 'times', edAfter: 'after', edKey: 'key' };
+  for (const id in map) $('#' + id).dataset.k = 'slots.' + i + '.' + map[id];
+  $('#edNo').textContent = 'Slot ' + (i + FIRST);
+  render();
+}
+
+// ---------------------------------------------------------------- events
+document.addEventListener('click', e => {
+  const t = e.target;
+  const tile = t.closest('.tile'); if (tile) { selectSlot(+tile.dataset.slot); return; }
+  const inf = t.closest('[data-info]'); if (inf) { showInfo(inf.dataset.info); return; }
+  const lk = t.closest('[data-link]'); if (lk) { if (B.mac || B.http) B.send('openLink', { which: lk.dataset.link }); else window.open(LINKS[lk.dataset.link], '_blank'); return; }
+  const j = t.closest('[data-jump]'); if (j) { const el = document.getElementById(j.dataset.jump); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
+  if (!S) return;
+  const md = t.closest('[data-mode]'); if (md) { if (md.dataset.mode === 'alt' && !isPrem()) { go('alt'); toast('The alt account is a premium feature'); return; } if (S.mode !== md.dataset.mode) { setP('mode', md.dataset.mode); toast(S.mode === 'alt' ? 'This computer plays an alt account' : 'This computer plays your main account'); } return; }
+  const un = t.closest('[data-unit]'); if (un) { setP('game.unit', un.dataset.unit); return; }
+  const sg = t.closest('[data-segk] [data-v]'); if (sg) { setP(sg.parentElement.dataset.segk, sg.dataset.v); return; }
+  const pt = t.closest('[data-pat]'); if (pt) { setP('alt.pattern', pt.dataset.pat); return; }
+  const sgs = t.closest('[data-suggest]'); if (sgs) { const sl = S.slots[SEL], nm = sgs.dataset.suggest; sl.every = +sgs.dataset.every; sl.times = +sgs.dataset.times; sl.on = true; if (!sl.name || ['Stingers', 'Gumdrops', 'Jelly beans'].indexOf(sl.name) >= 0) sl.name = nm; save(); render(); toast('Slot ' + (SEL + FIRST) + ': ' + nm.toLowerCase() + ' every ' + fmtEvery(sl.every) + (sl.times > 1 ? ', ' + sl.times + ' times' : '')); return; }
+  const q = t.closest('[data-quick]'); if (q) { setP('slots.' + SEL + '.every', +q.dataset.quick); return; }
+  const cl = t.closest('[data-clear]'); if (cl) { setP(cl.dataset.clear, ''); toast('Key removed'); return; }
+  const rs = t.closest('[data-reset]'); if (rs) { const d = DEF ? rs.dataset.reset.split('.').reduce((o, k) => o && o[k], DEF) : ''; setP(rs.dataset.reset, d || ''); toast('Back to ' + keyLabel(d)); return; }
+  const sc = t.closest('[data-sendcmd]'); if (sc) { B.send('sendCommand', { cmd: sc.dataset.sendcmd }); toast('Sending ' + sc.dataset.sendcmd + ' in the Roblox chat'); return; }
+  const tt = t.closest('[data-test]'); if (tt) { $('#testOut').textContent = 'Looking at Roblox'; B.send('test', { what: tt.dataset.test }); return; }
+  const pm = t.closest('[data-perm]'); if (pm) { B.send('perm', { which: pm.dataset.perm }); return; }
+  const stp = t.closest('.num .pm'); if (stp) {
+    const inp = stp.parentElement.querySelector('input');
+    const step = +inp.step || 1, mn = inp.min === '' ? -Infinity : +inp.min, mx = inp.max === '' ? Infinity : +inp.max;
+    inp.value = +(Math.min(mx, Math.max(mn, (+inp.value || 0) + step * +stp.dataset.step))).toFixed(3);
+    commitInput(inp);
+    return;
+  }
+  const tg = t.closest('.tg[data-k]'); if (tg) { setP(tg.dataset.k, !getP(tg.dataset.k)); return; }
+  const kc = t.closest('.kc[data-k]'); if (kc) { if (capEl === kc) capEnd(); else capStart(kc); return; }
+});
+function isPrem() { return !!(ST.premium && ST.premium.on); }
+function tryUnlock() {
+  const k = $('#premKey').value.trim();
+  if (!k) { $('#premMsg').textContent = 'Paste your key first'; return; }
+  $('#premMsg').textContent = '';
+  B.send('unlock', { key: k });
+}
+$('#premUnlock').onclick = tryUnlock;
+$('#premKey').addEventListener('keydown', e => { if (e.key === 'Enter') tryUnlock(); });
+$('#premAboutBtn').onclick = () => go('alt');
+$('#modal').addEventListener('click', e => { if (e.target.id === 'modal' || e.target.closest('#mClose')) $('#modal').classList.remove('on'); });
+
+function inputValue(el) {
+  if (el.value === '') return null;
+  const v = +el.value; if (isNaN(v)) return null;
+  return 'time' in el.dataset ? fromDisp(v) : v;
+}
+function commitInput(el) {
+  if (!S || !el.dataset.k) return;
+  let v = inputValue(el); if (v == null) v = getP(el.dataset.k);
+  if ('time' in el.dataset) v = Math.min(36000000, Math.max(50, v));
+  else { const mn = el.min === '' ? -Infinity : +el.min, mx = el.max === '' ? Infinity : +el.max; v = Math.min(mx, Math.max(mn, v)); }
+  setP(el.dataset.k, v);
+}
+document.addEventListener('input', e => {
+  const el = e.target; if (!S || !el.dataset || !el.dataset.k) return;
+  if (el.type === 'number' || el.type === 'range') {
+    const v = inputValue(el); if (v == null) return;
+    if ('time' in el.dataset && v < 50) return;
+    setP(el.dataset.k, v, true); save(); render(el);
+  } else if (el.tagName === 'INPUT') {
+    setP(el.dataset.k, 'word' in el.dataset ? cleanWord(el.value) : el.value, true); save(); render(el);
+  }
+});
+document.addEventListener('change', e => {
+  const el = e.target; if (!S || !el.dataset || !el.dataset.k) return;
+  if (el.type === 'number') commitInput(el);
+  else if ('word' in el.dataset) setP(el.dataset.k, cleanWord(el.value) || 'hotbar');
+});
+
+// ---------------------------------------------------------------- render settings
+function render(skipEl) {
+  if (!S) return;
+  const ev = $('#edEvery');
+  ev.step = unit() === 'ms' ? 100 : 0.5; ev.min = unit() === 'ms' ? 50 : 0.05;
+  $$('[data-k]').forEach(el => {
+    if (el === skipEl) return;
+    const v = getP(el.dataset.k);
+    if (el.classList.contains('tg')) el.classList.toggle('on', !!v);
+    else if (el.classList.contains('kc')) { if (el !== capEl) { el.textContent = keyLabel(v); el.classList.toggle('empty', !v); } }
+    else if (el.tagName === 'INPUT') {
+      if (document.activeElement === el && el.type !== 'range') return;
+      el.value = 'time' in el.dataset ? toDisp(v) : (v == null ? '' : v);
+    }
+  });
+  $$('[data-segk]').forEach(sg => { const v = getP(sg.dataset.segk); sg.querySelectorAll('[data-v]').forEach(b => b.classList.toggle('on', b.dataset.v === v)); });
+  $$('[data-pat]').forEach(b => b.classList.toggle('on', b.dataset.pat === S.alt.pattern));
+  $$('[data-needs]').forEach(r => r.classList.toggle('dis', !getP(r.dataset.needs)));
+  $$('[data-mode]').forEach(b => b.classList.toggle('on', b.dataset.mode === S.mode));
+  $$('[data-unit]').forEach(b => b.classList.toggle('on', b.dataset.unit === unit()));
+  const tiles = $$('.tile'), ints = $$('#ints span');
+  S.slots.forEach((s, i) => {
+    const t = tiles[i]; if (!t) return;
+    t.classList.toggle('off', !s.on); t.classList.toggle('sel', i === SEL);
+    t.querySelector('.nm').textContent = s.name || '';
+    t.querySelector('.k').textContent = s.key && s.key !== String(i + FIRST) ? keyLabel(s.key) : '';
+    ints[i].textContent = s.on ? fmtEvery(s.every) + (+s.times > 1 ? ' ×' + s.times : '') : 'off';
+    ints[i].classList.toggle('on', !!s.on);
+  });
+  const s = S.slots[SEL];
+  $('#edEveryHint').textContent = s.on ? 'Used every ' + fmtEvery(s.every) + (+s.times > 1 ? ', ' + s.times + ' times' : '') + (+s.after > 0 ? ', first after ' + s.after + ' s' : ', first right away') : 'This slot is off';
+  $('#sizeVal').textContent = S.alt.size;
+  $('#modeLine').textContent = S.mode === 'alt' ? 'Alt account. It also walks the pattern from the Alt account page' : 'Main account. Click into Roblox and press ' + keyLabel(S.hotkeys.start);
+  ['Start', 'Pause', 'Stop'].forEach(n => {
+    const v = S.hotkeys[n.toLowerCase()], k = keyLabel(v);
+    $('#k' + n).textContent = k; $('#k' + n).hidden = !v;
+    $('#gk' + n).textContent = k; $('#gk' + n + '2').textContent = k;
+  });
+  $('#gkStart3').textContent = keyLabel(S.hotkeys.start);
+  $('#cmdPreview').textContent = (cleanWord(S.commands.word) || 'hotbar') + ' boost ' + TAGS[(ST.tag || 0) % 26];
+  $('#actSub').textContent = S.mode === 'alt' ? 'Alt account, ' + (S.alt.pattern === 'none' ? 'standing still' : S.alt.pattern + ' size ' + S.alt.size) : 'Main account';
+}
+
+// ---------------------------------------------------------------- key capture
+let capEl = null;
+function capStart(el) { capEnd(); capEl = el; el.classList.add('cap'); el.classList.remove('empty'); el.textContent = 'Press a key'; B.send('capturing', { on: true }); }
+function capEnd() { if (!capEl) return; capEl.classList.remove('cap'); capEl = null; render(); B.send('capturing', { on: false }); }
+document.addEventListener('keydown', e => {
+  if (!capEl) {
+    if (e.code === 'Escape') $('#modal').classList.remove('on');
+    if (/^F([1-46-9]|10)$/.test(e.key)) e.preventDefault(); // keep F1 from opening browser help on Windows
+    return;
+  }
+  e.preventDefault(); e.stopPropagation();
+  if (e.code === 'Escape') { capEnd(); return; }
+  const n = keyName(e);
+  if (!n) { toast('That key can\'t be used'); return; }
+  const k = capEl.dataset.k; capEnd(); setP(k, n);
+}, true);
+document.addEventListener('mousedown', e => {
+  if (!capEl) return;
+  const n = { 1: 'mouse3', 3: 'mouse4', 4: 'mouse5' }[e.button];
+  if (n) {
+    e.preventDefault();
+    if ('nomouse' in capEl.dataset) { toast('Use a keyboard key here'); return; }
+    const k = capEl.dataset.k; capEnd(); setP(k, n);
+  } else if (!e.target.closest('.kc')) capEnd();
+}, true);
+document.addEventListener('mouseup', e => { if (e.button === 3 || e.button === 4) e.preventDefault(); }, true);
+
+// ---------------------------------------------------------------- buttons
+$('#bStart').onclick = () => B.send('start');
+$('#bPause').onclick = () => B.send('pause');
+$('#bStop').onclick = () => B.send('stop');
+$('#focusRoblox').onclick = () => B.send('focusRoblox');
+$('#allOn').onclick = () => { if (!S) return; S.slots.forEach(s => s.on = true); save(); render(); };
+$('#allOff').onclick = () => { if (!S) return; S.slots.forEach(s => s.on = false); save(); render(); };
+$('#quitBtn').onclick = () => { B.send('quit'); toast('Closing'); };
+let resetArm = 0, resetT = 0;
+$('#resetAll').onclick = e => {
+  if (!DEF || !S) return;
+  const b = e.currentTarget;
+  if (Date.now() - resetArm > 3000) {
+    resetArm = Date.now(); b.textContent = 'Click again to reset';
+    clearTimeout(resetT); resetT = setTimeout(() => { b.textContent = 'Reset'; }, 3000); return;
+  }
+  resetArm = 0; clearTimeout(resetT); b.textContent = 'Reset';
+  const keepMode = S.mode; S = JSON.parse(JSON.stringify(DEF)); S.mode = keepMode; S.firstRun = false; save(); render(); toast('Settings reset');
+};
+
+// ---------------------------------------------------------------- engine -> page
+function hotbarInit(o) {
+  if (typeof o === 'string') o = JSON.parse(o);
+  S = o.settings; DEF = o.defaults || DEF; PLATFORM = o.platform || PLATFORM; VERSION = o.version || VERSION;
+  document.body.dataset.platform = PLATFORM;
+  $('#aboutVer').textContent = 'Version ' + VERSION + ', ' + (PLATFORM === 'mac' ? 'macOS' : PLATFORM === 'windows' ? 'Windows' : 'preview');
+  const pm = PLATFORM === 'mac' ? '#platMac' : PLATFORM === 'windows' ? '#platWin' : null;
+  if (pm) { $(pm).classList.add('you'); $(pm).textContent = 'This computer'; }
+  selectSlot(SEL);
+  if (o.state) hotbarUpdate(o.state);
+  if (S.firstRun) { go('guide'); S.firstRun = false; save(); }
+}
+let lastPermAsk = null, lastLog = '', lastPremMsg = '', wasPrem = false, lastUpdateSeen = false;
+function hotbarUpdate(st) {
+  if (typeof st === 'string') st = JSON.parse(st);
+  ST = st || {};
+  const running = !!ST.running, paused = !!ST.paused, rb = ST.roblox || {};
+  $('#bStart').hidden = running; $('#bPause').hidden = !running; $('#bStop').hidden = !running && !ST.listening;
+  $('#bPauseT').textContent = paused ? 'Resume' : 'Pause';
+  $('#runText').textContent = ST.status || (running ? 'Running' : 'Ready');
+  $('#runText').title = ST.detail || '';
+  $('#runTime').textContent = running ? fmtTime(ST.uptime) : '';
+  $('#runDot').className = 'dot' + (running ? (paused || ST.waiting ? ' warn' : ' ok') : ST.listening ? ' warn' : '');
+  $('#rbDot').className = 'dot' + (rb.front ? ' ok' : rb.found ? ' warn' : '');
+  $('#rbSub').textContent = rb.front ? 'in front' : rb.found ? 'open, behind' : 'not open';
+  const sl = ST.slots || [], tiles = $$('.tile');
+  for (let i = 0; i < SLOTS; i++) {
+    const t = tiles[i]; if (!t) continue; const x = sl[i];
+    let p = 0, fire = false;
+    if (running && x && x.every > 0 && x.next != null) {
+      p = Math.max(0, Math.min(1, 1 - x.next / x.every));
+      const since = x.every - x.next; fire = !paused && since >= 0 && since < 300;
+    }
+    t.querySelector('.sw').style.setProperty('--p', (p * 100).toFixed(1) + '%');
+    t.classList.toggle('fire', fire);
+  }
+  $('#stUp').textContent = fmtTime(ST.uptime);
+  $('#stUpSub').textContent = paused ? 'Paused' : running ? 'Running' : ST.listening ? 'Waiting for the main' : 'Stopped';
+  $('#stPresses').textContent = (ST.presses || 0).toLocaleString('en-US');
+  $('#stCmds').textContent = (ST.sent || 0) + ' · ' + (ST.received || 0);
+  $('#stRoblox').textContent = rb.found ? (rb.front ? 'In front' : 'Behind') : 'Not open';
+  $('#stRobloxSub').textContent = rb.w ? rb.w + ' × ' + rb.h : 'No window';
+  const lg = ST.log ? ST.log.join('\n') : lastLog;
+  if (lg !== lastLog || !$('#log').textContent) { lastLog = lg; const el = $('#log'); const end = el.scrollTop + el.clientHeight >= el.scrollHeight - 8; el.textContent = lg || 'Nothing yet'; if (end) el.scrollTop = el.scrollHeight; }
+  if (ST.test) $('#testOut').textContent = ST.test;
+  const pmm = ST.perms || {};
+  const dot = (id, v) => { const d = $(id); if (d) d.className = 'dot' + (v === true ? ' ok' : v === false ? ' bad' : ' warn'); };
+  dot('#pmAx', pmm.accessibility); dot('#pmIn', pmm.input); dot('#pmSc', pmm.screen);
+  if (S) $('#cmdPreview').textContent = (cleanWord(S.commands.word) || 'hotbar') + ' boost ' + TAGS[(ST.tag || 0) % 26];
+  const pa = ST.permAsk;
+  if (pa && pa.at !== lastPermAsk) {
+    lastPermAsk = pa.at;
+    $('#mTitle').textContent = 'Turn on ' + pa.missing.join(' and ');
+    $('#mBody').textContent = 'The macro needs this to press keys' + (pa.missing.indexOf('Screen Recording') >= 0 ? ' and see Roblox' : '') + '.\n\n' +
+      '1. System Settings just opened on Privacy & Security.\n2. Find Decrade\'s Hotbar Macro in ' + pa.missing.join(', ') + ' and switch it on.\n' +
+      '3. If macOS asks, choose Quit & Reopen, or quit and reopen the macro yourself.\n4. Press Start again.\n\nYou can check all three in Settings, Permissions.';
+    $('#modal').classList.add('on');
+  }
+  const pr = ST.premium || {};
+  document.body.classList.toggle('prem', !!pr.on);
+  if (pr.price) { $('#premPrice').textContent = pr.price; $('#gPrice').textContent = pr.price; }
+  $('#premAbout').textContent = pr.on ? 'Unlocked for ' + pr.name + '. Thanks for the support' : 'Not unlocked. The alt account needs it';
+  $('#premAboutBtn').hidden = !!pr.on;
+  if (!pr.on && pr.msg && pr.msg !== lastPremMsg) $('#premMsg').textContent = pr.msg;
+  lastPremMsg = pr.msg || '';
+  if (pr.on && !wasPrem) { $('#premKey').value = ''; $('#premMsg').textContent = ''; if (S && !S.firstRun && lastUpdateSeen) toast('Premium unlocked for ' + pr.name); }
+  wasPrem = !!pr.on; lastUpdateSeen = true;
+}
+window.hotbarInit = hotbarInit;
+window.hotbarUpdate = hotbarUpdate;
+
+// ---------------------------------------------------------------- preview mode (page opened on its own)
+const Demo = {
+  start() {
+    fetch('defaults.json').then(r => r.json()).catch(() => null).then(d => {
+      d = d || { mode: 'main', firstRun: false, slots: Array.from({ length: SLOTS }, (_, i) => ({ on: false, name: '', key: String(i + FIRST), every: 10000, times: 1, after: 0 })),
+        hotkeys: { start: 'F1', pause: 'F2', stop: 'F3' }, commands: { on: false, boost: 'f', start: 'q', stop: 'r', word: 'hotbar' },
+        alt: { pattern: 'zigzag', size: 30, click: true, align: 'sprinkler', micro: true, microKey: '7', listen: false, remote: false, mainName: '',
+          gumdrops: { on: true, key: '2', seconds: 40 }, jellybeans: { on: true, key: '3' }, cloud: { on: false, key: '4', every: 1 } },
+        game: { unit: 's', robloxOnly: true, chatPause: true, chatKey: '/', keyHold: 30 } };
+      this.t0 = 0; this.s = { running: false, paused: false, presses: 0, log: ['Preview, no engine connected'], roblox: { found: false }, premium: { on: false, name: '', msg: '', price: '$1.99' } };
+      hotbarInit({ settings: JSON.parse(JSON.stringify(d)), defaults: d, platform: 'demo', version: 'preview' });
+      setInterval(() => this.tick(), 250);
+    });
+  },
+  tick() {
+    const s = this.s, now = Date.now();
+    s.uptime = s.running ? now - this.t0 : 0;
+    s.slots = S.slots.map(x => x.on && s.running ? { every: x.every, next: x.every - ((now - this.t0) % x.every) } : null);
+    s.status = s.running ? (s.paused ? 'Paused' : 'Running') : 'Ready';
+    hotbarUpdate(s);
+  },
+  handle(cmd) {
+    const s = this.s;
+    if (cmd === 'start') { s.running = true; s.paused = false; this.t0 = Date.now(); s.log.push('Started'); }
+    if (cmd === 'stop') { s.running = false; s.paused = false; s.log.push('Stopped'); }
+    if (cmd === 'pause' && s.running) s.paused = !s.paused;
+    if (cmd === 'test') s.test = 'Preview only, open the app to check Roblox';
+    if (cmd === 'unlock') s.premium.msg = 'Keys only work in the app';
+    return null;
+  },
+};
+
+// ---------------------------------------------------------------- boot
+buildBar();
+if (B.mac) B.send('ready');
+else if (B.http) {
+  B.send('init').then(r => { if (r && r.settings) hotbarInit(r); });
+  setInterval(() => { if (S) B.send('state'); }, 250);
+  window.addEventListener('pagehide', () => { try { navigator.sendBeacon('/api/bye?t=' + encodeURIComponent(B.token), ''); } catch (e) {} });
+} else Demo.start();
+</script>
+</body>
+</html>

@@ -1,0 +1,13 @@
+Decrade's Hotbar Macro is a rebuild, for macOS and Windows, of
+Syspalk's Boosting Assistance Macro 1.4, which is licensed under the
+GNU Lesser General Public License, version 2.1.
+
+This rebuild is distributed under the same license, GNU LGPL 2.1.
+You may copy, change and share it under those terms. The full license text:
+https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html
+
+Original macro: Syspalk.
+Rebuild, app and design: Decrade.
+
+This program comes WITHOUT ANY WARRANTY, without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.

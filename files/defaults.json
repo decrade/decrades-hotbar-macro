@@ -1,0 +1,46 @@
+{
+  "version": 2,
+  "mode": "main",
+  "firstRun": true,
+  "slots": [
+    { "on": false, "name": "", "key": "2", "every": 2000, "times": 1, "after": 0 },
+    { "on": false, "name": "", "key": "3", "every": 10000, "times": 1, "after": 0 },
+    { "on": false, "name": "", "key": "4", "every": 10000, "times": 1, "after": 0 },
+    { "on": false, "name": "", "key": "5", "every": 240000, "times": 1, "after": 0 },
+    { "on": false, "name": "", "key": "6", "every": 240000, "times": 1, "after": 0 },
+    { "on": false, "name": "", "key": "7", "every": 240000, "times": 1, "after": 0 }
+  ],
+  "hotkeys": {
+    "start": "F1",
+    "pause": "F2",
+    "stop": "F3"
+  },
+  "commands": {
+    "on": false,
+    "boost": "f",
+    "start": "q",
+    "stop": "r",
+    "word": "hotbar"
+  },
+  "alt": {
+    "pattern": "zigzag",
+    "size": 30,
+    "click": true,
+    "align": "sprinkler",
+    "micro": true,
+    "microKey": "7",
+    "listen": false,
+    "remote": false,
+    "mainName": "",
+    "gumdrops": { "on": true, "key": "2", "seconds": 40 },
+    "jellybeans": { "on": true, "key": "3" },
+    "cloud": { "on": false, "key": "4", "every": 1 }
+  },
+  "game": {
+    "unit": "s",
+    "robloxOnly": true,
+    "chatPause": true,
+    "chatKey": "/",
+    "keyHold": 30
+  }
+}

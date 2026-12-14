@@ -1,0 +1,29 @@
+DECRADE'S HOTBAR MACRO
+Presses your Bee Swarm Simulator hotbar for you while you boost. Mac and Windows.
+Updates, help and new downloads: https://discord.gg/SHFfw6W3hw
+
+START IT
+  Mac:     Double-click "Decrade's Hotbar Macro.app".
+           If macOS says it can't check the app: System Settings > Privacy & Security >
+           scroll down > Open Anyway.
+           Then in the app's Settings turn on Accessibility, Input Monitoring and
+           Screen Recording for Decrade's Hotbar Macro, and reopen the app.
+  Windows: Double-click "Start on Windows.bat". Keep it next to the "files" folder.
+           It also makes a desktop shortcut. If Windows shows "Windows protected your PC",
+           click More info > Run anyway.
+
+USE IT
+  1. Choose Main account in the top bar.
+  2. On Hotbar, click a slot (2 to 7, slot 1 stays free for your sprinkler).
+  3. Set Press every to that item's cooldown, in seconds (click "ms" for milliseconds).
+  4. Turn the slot on.
+  5. Click into Roblox and press F1. F2 pauses, F3 stops.
+  When you open the chat with / the macro waits until you press Enter or Esc.
+
+ALT ACCOUNT (premium, $1.99 once)
+  Alt account page > Get premium > pay > paste the key you get > Unlock.
+  The alt walks a pattern in your field, walks back to your Supreme Sprinkler or planter,
+  empties a full bag and uses boost items when your main sends Boost in chat.
+
+The full guide is in the app under "How to use".
+Rebuilt from Syspalk's Boosting Assistance Macro 1.4 (GNU LGPL 2.1). See files/LICENSE.txt.
