@@ -934,6 +934,8 @@ function selfTest(dir) {
   S.mode = 'main'; S.slots.forEach(s => { s.on = false; }); S.slots[2].on = true; S.slots[2].every = 30000; S.slots[2].times = 3;
   tick(); startRun('test'); E.sink = []; step(1000);
   ok('times each use', presses('4') === 3, presses('4') + ' presses');
+  step(30000); ok('times each use, next round', presses('4') === 6, presses('4') + ' presses after 31 s');
+  ok('each press released', E.sink.filter(x => x === '-4').length === 6, E.sink.filter(x => x === '-4').length + ' releases');
   stopRun('test'); S.slots[2].on = false; S.slots[2].times = 1;
 
   // main: slot 2 every 2 s, slot 3 every 10 s starting after 3 s
