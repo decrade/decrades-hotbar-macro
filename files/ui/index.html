@@ -306,7 +306,7 @@
         <div class="row"><div class="lbl">Press every<button class="help" data-info="every"><svg class="i"><use href="#i-help"/></svg></button><span id="edEveryHint">How often this slot is used</span></div>
           <div class="num"><button class="pm" data-step="-1"><svg class="i"><use href="#i-minus"/></svg></button><input type="number" id="edEvery" data-k="slots.0.every" data-time><button class="pm" data-step="1"><svg class="i"><use href="#i-plus"/></svg></button></div>
           <div class="seg small" title="Type times in seconds or milliseconds"><button data-unit="s">sec</button><button data-unit="ms">ms</button></div></div>
-        <div class="row"><div class="lbl">Times each use<span>How many times the key is pressed every time this slot goes off</span></div>
+        <div class="row"><div class="lbl">Times each use<span>How many times the key is pressed every time this slot goes off, 1.5 seconds apart</span></div>
           <div class="num"><button class="pm" data-step="-1"><svg class="i"><use href="#i-minus"/></svg></button><input type="number" id="edTimes" data-k="slots.0.times" min="1" max="20" step="1"><span class="u">x</span><button class="pm" data-step="1"><svg class="i"><use href="#i-plus"/></svg></button></div></div>
         <div class="row"><div class="lbl">First press after<span>Wait this long after Start, 0 is right away</span></div>
           <div class="num"><button class="pm" data-step="-1"><svg class="i"><use href="#i-minus"/></svg></button><input type="number" id="edAfter" data-k="slots.0.after" min="0" max="3600" step="1"><span class="u">s</span><button class="pm" data-step="1"><svg class="i"><use href="#i-plus"/></svg></button></div></div>
@@ -316,7 +316,7 @@
 
       <h2>Suggestions</h2>
       <div class="card">
-        <div class="row"><div class="lbl">Stingers<span>Every 30 seconds use 3 stingers</span></div>
+        <div class="row"><div class="lbl">Stingers<span>Every 30 seconds use 3 stingers. For Star Saw, start with your stinger count at 2/3, so every round sets it off and ends at 2/3 again</span></div>
           <button class="btn" data-suggest="Stingers" data-every="30000" data-times="3">Use on this slot</button></div>
         <div class="row"><div class="lbl">Gumdrops<span>Use 1 time every 1 second</span></div>
           <button class="btn" data-suggest="Gumdrops" data-every="1000" data-times="1">Use on this slot</button></div>
