@@ -59,7 +59,7 @@ namespace DecradeHotbar
 
     public class Engine
     {
-        public const string Version = "1.0.0";
+        public const string Version = "1.0.1";
         static readonly Dictionary<string, string> Links = new Dictionary<string, string> { { "discord", "https://discord.gg/SHFfw6W3hw" } };
         static readonly string[] Tags = { "alpha", "bravo", "charlie", "delta", "echo", "foxtrot", "golf", "hotel", "india", "juliett", "kilo", "lima", "mike",
             "november", "oscar", "papa", "quebec", "romeo", "sierra", "tango", "uniform", "victor", "whiskey", "xray", "yankee", "zulu" };
@@ -144,6 +144,7 @@ namespace DecradeHotbar
         int presses, sent, received, tag, cloudCount = 1, logVer, logSaved = -1;
         int lastTag = -100;                     // -100 = not read yet, -1 = read, no command seen
         double[] slotNext = new double[0];
+        List<string> slotQueue = new List<string>(); string lastSlotKey = ""; double lastSlotAt = 0;
         string test = "";
         RbWin rb = new RbWin();
         readonly Dictionary<string, bool> want = new Dictionary<string, bool>();
@@ -411,7 +412,7 @@ namespace DecradeHotbar
             want.Clear(); mouseWant = false;
             SyncHeld(false);
             foreach (var u in ups) KeyEv(u.Key, false);
-            ups.Clear();
+            ups.Clear(); slotQueue.Clear();
         }
         void TypeChar(char ch)
         {
@@ -579,16 +580,30 @@ namespace DecradeHotbar
                 if (!Bool(pre + "on") || key == "" || every < 50) continue;
                 if (active >= slotNext[i])
                 {
-                    if (Tap(key)) presses++;
+                    PressSlot(key);
                     int times = (int)Math.Max(1, Math.Min(20, Math.Round(Num(pre + "times"))));
-                    if (times > 1) { KillTask("burst" + i); AddTask("burst" + i, BurstTask(key, times - 1), true); }
+                    if (times > 1) { KillTask("burst" + i); AddTask("burst" + i, BurstTask(key, times - 1, Math.Max(50, Math.Min(UseGap, (int)Math.Floor(every / times)))), true); }
                     slotNext[i] += every;
                     if (slotNext[i] <= active) slotNext[i] = active + every;
                 }
             }
         }
-        // extra presses for a slot with "Times each use" above 1, spaced so the game counts each one
-        IEnumerable BurstTask(string key, int n) { for (int k = 0; k < n; k++) { yield return 150; if (Tap(key)) presses++; } }
+        // Bee Swarm ignores an item that is still on cooldown. Stingers have a 1 second cooldown and Star Saw needs all 3
+        // to count, so extra presses are 1.5 s apart, or spread over the slot's own time when that is shorter.
+        const int UseGap = 1500;
+        const int KeyGap = 80;   // two different slots never press in the same moment
+        IEnumerable BurstTask(string key, int n, int gap) { for (int k = 0; k < n; k++) { yield return gap; PressSlot(key); } }
+        void PressSlot(string key) { if (!slotQueue.Contains(key)) slotQueue.Add(key); }
+        void FlushSlots(double now)
+        {
+            while (slotQueue.Count > 0)
+            {
+                string key = slotQueue[0];
+                if (key != lastSlotKey && now - lastSlotAt < KeyGap) return;
+                slotQueue.RemoveAt(0);
+                if (Tap(key)) { presses++; lastSlotKey = key; lastSlotAt = now; }
+            }
+        }
         void ReconcileSlots()
         {
             if (!running) return;
@@ -1027,6 +1042,7 @@ namespace DecradeHotbar
             if (RemoteWanted()) { if (FindTask("remote") == null && FindTask("arm") == null) AddTask("remote", RemoteWait(), false); }
             else if (FindTask("remote") != null) { KillTask("remote"); listening = false; }
             RunTasks(now, live);
+            if (live) FlushSlots(now);
             if (heartbeat && lastApi > 0 && now - lastApi > 20000) QuitRequested = true;
             if (now - lastLogSave >= 5000) { lastLogSave = now; SaveLog(); }
         }
