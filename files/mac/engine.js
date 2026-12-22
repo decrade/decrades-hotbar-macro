@@ -20,7 +20,7 @@ for (const n of ['CGPreflightListenEventAccess', 'CGRequestListenEventAccess', '
   try { if (typeof $[n] !== 'function') ObjC.bindFunction(n, ['bool', []]); } catch (e) {}
 }
 
-var HB_VERSION = '1.0.0';
+var HB_VERSION = '1.0.1';
 const LINKS = { discord: 'https://discord.gg/SHFfw6W3hw' };     // the only page the app ever opens
 var HB_TEST = false;
 
@@ -131,6 +131,7 @@ const E = {
   active: 0, lastTick: 0, startedAt: 0, slots: [], presses: 0, sent: 0, received: 0, tag: 0,
   front: false, selfFront: false, rb: { found: false, front: false }, perms: {},
   want: {}, down: {}, mouseWant: false, mouseDown: false, prev: {}, posted: {}, selfUntil: 0,
+  slotQueue: [], lastSlotKey: '', lastSlotAt: 0,
   tasks: [], ups: [], log: [], logVer: 0, test: '', lastTag: null, lastRead: 0, cloudCount: 1, lastMicro: 0, boostPending: false,
   lastFront: 0, lastWin: 0, lastPerm: 0, lastPush: 0, lastLogSave: 0, warned: {},
 };
@@ -211,7 +212,7 @@ function releaseAll() {
   E.want = {}; E.mouseWant = false;
   syncHeld(false);
   for (const u of E.ups) keyEv(u.name, false);
-  E.ups = [];
+  E.ups = []; E.slotQueue = [];
 }
 // chat typing: only letters, digits and spaces are ever typed
 function typeChar(ch) {
@@ -360,16 +361,28 @@ function runSlots() {
     const s = S.slots[i], st = E.slots[i];
     if (!st || !s.on || !s.key || !(+s.every >= 50)) continue;
     if (E.active >= st.next) {
-      if (tap(s.key)) E.presses++;
+      pressSlot(s.key);
       const times = Math.max(1, Math.min(20, Math.round(+s.times || 1)));
-      if (times > 1) { killTask('burst' + i); addTask('burst' + i, burstTask(s.key, times - 1), 'active'); }
+      if (times > 1) { killTask('burst' + i); addTask('burst' + i, burstTask(s.key, times - 1, Math.max(50, Math.min(USE_GAP, Math.floor(+s.every / times)))), 'active'); }
       st.next += +s.every;
       if (st.next <= E.active) st.next = E.active + +s.every;
     }
   }
 }
-// extra presses for a slot with "Times each use" above 1, spaced so the game counts each one
-function* burstTask(key, n) { for (let k = 0; k < n; k++) { yield 150; if (tap(key)) E.presses++; } }
+// Bee Swarm ignores an item that is still on cooldown. Stingers have a 1 second cooldown and Star Saw needs all 3
+// to count, so extra presses are 1.5 s apart, or spread over the slot's own time when that is shorter.
+const USE_GAP = 1500;
+const KEY_GAP = 80;    // two different slots never press in the same moment
+function* burstTask(key, n, gap) { for (let k = 0; k < n; k++) { yield gap; pressSlot(key); } }
+function pressSlot(key) { if (E.slotQueue.indexOf(key) < 0) E.slotQueue.push(key); }
+function flushSlots(now) {
+  while (E.slotQueue.length) {
+    const key = E.slotQueue[0];
+    if (key !== E.lastSlotKey && now - E.lastSlotAt < KEY_GAP) return;
+    E.slotQueue.shift();
+    if (tap(key)) { E.presses++; E.lastSlotKey = key; E.lastSlotAt = now; }
+  }
+}
 function reconcileSlots() {
   if (!E.running) return;
   S.slots.forEach((s, i) => {
@@ -743,6 +756,7 @@ function tick() {
   if (remoteWanted()) { if (!findTask('remote') && !findTask('arm')) addTask('remote', remoteWait(), 'real'); }
   else if (findTask('remote')) { killTask('remote'); E.listening = false; }
   runTasks(now, live);
+  if (live) flushSlots(now);
   if (now - E.lastPush >= 250) { E.lastPush = now; push(); }
   if (now - E.lastLogSave >= 5000) { E.lastLogSave = now; saveLog(); }
 }
@@ -932,10 +946,33 @@ function selfTest(dir) {
 
   // slot with 3 presses each time
   S.mode = 'main'; S.slots.forEach(s => { s.on = false; }); S.slots[2].on = true; S.slots[2].every = 30000; S.slots[2].times = 3;
-  tick(); startRun('test'); E.sink = []; step(1000);
+  tick(); startRun('test'); E.sink = []; step(4000);
   ok('times each use', presses('4') === 3, presses('4') + ' presses');
-  step(30000); ok('times each use, next round', presses('4') === 6, presses('4') + ' presses after 31 s');
+  step(30000); ok('times each use, next round', presses('4') === 6, presses('4') + ' presses after 34 s');
   ok('each press released', E.sink.filter(x => x === '-4').length === 6, E.sink.filter(x => x === '-4').length + ' releases');
+  stopRun('test');
+
+  // Star Saw: gumdrops every 1 s, jelly beans and 3 stingers every 30 s, for 10 minutes. A stinger pressed within
+  // 1 s of the last one doesn't count, and neither does a key pressed in the same moment as another slot's key.
+  {
+    const was = tap, at = []; tap = k => { at.push([k, T]); return was(k); };
+    S.slots[0].on = true; S.slots[0].every = 1000; S.slots[1].on = true; S.slots[1].every = 30000; S.slots[1].after = 0;
+    tick(); startRun('test'); step(599000);
+    let count = 2, saws = 0, used = 0, last = -1e9, minGap = 1e9, clash = 0; const after = [];
+    at.forEach(([k, t], i) => {
+      if (i && at[i - 1][0] !== k && t - at[i - 1][1] < 70) clash++;
+      if (k !== '4') return;
+      minGap = Math.min(minGap, t - last); if (t - last < 1000) return;
+      last = t; used++; if (++count === 3) { count = 0; saws++; }
+      if (used % 3 === 0) after.push(count);
+    });
+    ok('Star Saw every round, back to 2/3', used === 60 && saws === 20 && after.every(c => c === 2), used + ' stingers, ' + saws + ' saws, closest ' + minGap + ' ms');
+    ok('slots never press together', clash === 0, clash + ' clashes');
+    tap = was; stopRun('test'); S.slots[0].on = S.slots[1].on = false;
+  }
+  // a short timer still fits every press in
+  S.slots[2].every = 2000; tick(); startRun('test'); E.sink = []; step(19900);
+  ok('3 presses fit in a 2 s timer', presses('4') === 30, presses('4') + ' presses in 20 s');
   stopRun('test'); S.slots[2].on = false; S.slots[2].times = 1;
 
   // main: slot 2 every 2 s, slot 3 every 10 s starting after 3 s
